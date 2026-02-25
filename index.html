@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marine Waste Hotspot Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --deep: #060e1c;
+  --glass: rgba(255,255,255,0.04);
+  --border: rgba(255,255,255,0.08);
+  --teal: #00d4aa;
+  --teal-dim: rgba(0,212,170,0.15);
+  --amber: #ffb347;
+  --red: #ff6b6b;
+  --text: #c8dff5;
+  --muted: #4a6b8a;
+  --ocean: #0b1f3a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Syne', sans-serif; background: var(--deep); color: var(--text); min-height: 100vh; padding: 40px 24px; }
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 80%, rgba(0,100,80,0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 20%, rgba(0,60,120,0.2) 0%, transparent 60%);
+  pointer-events: none; z-index: 0;
+}
+.wrap { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; }
+
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 40px; flex-wrap: wrap; gap: 16px; }
+.logo { display: flex; align-items: center; gap: 14px; }
+.logo-icon { width: 48px; height: 48px; background: var(--teal-dim); border: 1px solid var(--teal); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+.logo h1 { font-size: 1.3rem; font-weight: 800; color: #fff; }
+.logo p { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; }
+.pill { font-family: 'DM Mono', monospace; font-size: 0.72rem; padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(0,212,170,0.3); background: var(--teal-dim); color: var(--teal); }
+
+.stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 20px; }
+.stat-box { background: var(--glass); border: 1px solid var(--border); border-radius: 12px; padding: 16px; text-align: center; }
+.stat-num { font-size: 1.8rem; font-weight: 800; color: var(--teal); line-height: 1; }
+.stat-lbl { font-size: 0.7rem; color: var(--muted); margin-top: 4px; font-family: 'DM Mono', monospace; letter-spacing: 0.06em; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media(max-width:700px){ .grid { grid-template-columns: 1fr; } }
+.full { grid-column: 1 / -1; }
+
+.card { background: var(--glass); border: 1px solid var(--border); border-radius: 16px; padding: 24px; position: relative; }
+.card-label { font-family: 'DM Mono', monospace; font-size: 0.68rem; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+.card-label::before { content: '//'; color: var(--teal); margin-right: 8px; }
+
+/* Upload */
+.upload-zone { border: 1.5px dashed var(--border); border-radius: 12px; padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.2s; height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.upload-zone:hover { border-color: var(--teal); background: var(--teal-dim); }
+.upload-zone.has-image { padding: 0; border: none; }
+.upload-zone img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
+.upload-icon { font-size: 2.5rem; display: block; margin-bottom: 12px; }
+.upload-zone h3 { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: 6px; }
+.upload-zone p { font-size: 0.8rem; color: var(--muted); }
+
+.btn-row { display: flex; gap: 10px; margin-top: 16px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; background: var(--teal); color: #000; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.88rem; padding: 12px 24px; border-radius: 10px; border: none; cursor: pointer; transition: all 0.2s; flex: 1; justify-content: center; }
+.btn:hover { background: #00f0c0; transform: translateY(-1px); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); flex: 0 0 auto; width: auto; padding: 12px 18px; }
+.btn-ghost:hover { background: var(--glass); transform: translateY(-1px); }
+
+/* Result */
+.preview-wrap { min-height: 300px; height: 300px; background: var(--ocean); border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.preview-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.placeholder { color: var(--muted); font-size: 0.82rem; text-align: center; }
+
+.view-toggle { display: flex; gap: 6px; }
+.toggle-btn { font-family: 'DM Mono', monospace; font-size: 0.68rem; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s; }
+.toggle-btn.active { background: var(--teal); color: #000; border-color: var(--teal); }
+
+/* Detections */
+.det-list { display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; }
+.det-item { background: var(--glass); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; animation: slideIn 0.3s ease both; }
+@keyframes slideIn { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:none; } }
+.det-rank { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--muted); width: 20px; flex-shrink: 0; }
+.det-label { font-weight: 700; font-size: 0.9rem; color: #fff; flex: 1; }
+.det-bar-bg { width: 80px; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.det-bar { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+.det-conf { font-family: 'DM Mono', monospace; font-size: 0.8rem; font-weight: 500; min-width: 42px; text-align: right; }
+.high { color: var(--teal); } .high-bar { background: linear-gradient(90deg, var(--teal), #00f0c0); }
+.med  { color: var(--amber); } .med-bar  { background: linear-gradient(90deg, var(--amber), #ffd080); }
+.low  { color: var(--red);   } .low-bar  { background: linear-gradient(90deg, var(--red), #ff9999); }
+
+.empty { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 30px; }
+.empty span { font-size: 2rem; display: block; margin-bottom: 8px; }
+
+/* Loader */
+.loader { display: none; position: absolute; inset: 0; background: rgba(6,14,28,0.85); z-index: 10; align-items: center; justify-content: center; flex-direction: column; gap: 12px; border-radius: 16px; }
+.loader.show { display: flex; }
+.spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--teal); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader p { font-size: 0.82rem; color: var(--teal); font-family: 'DM Mono', monospace; }
+
+footer { text-align: center; margin-top: 40px; font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🌊</div>
+      <div>
+        <h1>Marine Waste Hotspot Detection</h1>
+        <p>YOLOv8 // Trash Detection // Flask</p>
+      </div>
+    </div>
+    <div class="pill">⬤ MODEL READY</div>
+  </header>
+
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-num" id="s-count">—</div><div class="stat-lbl">DETECTIONS</div></div>
+    <div class="stat-box"><div class="stat-num" id="s-top">—</div><div class="stat-lbl">TOP CONF %</div></div>
+    <div class="stat-box"><div class="stat-num" id="s-avg">—</div><div class="stat-lbl">AVG CONF %</div></div>
+  </div>
+
+  <div class="grid">
+
+    <!-- Upload -->
+    <div class="card">
+      <div class="loader" id="loader"><div class="spinner"></div><p>Running inference...</p></div>
+      <div class="card-label">Input Image</div>
+
+      <!-- Hidden file input -->
+      <input type="file" id="file-input" accept="image/*" style="display:none;">
+
+      <!-- Click zone -->
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <span class="upload-icon">🖼️</span>
+        <h3>Click or Drop image here</h3>
+        <p>JPG, PNG, WEBP supported</p>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="run-btn" disabled onclick="runPredict()">🔍 Detect Trash</button>
+        <button class="btn btn-ghost" onclick="clearAll()">🗑️ Clear</button>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="card">
+      <div class="card-label">
+        <span>Annotated Result</span>
+        <div class="view-toggle">
+          <button class="toggle-btn active" id="btn-det" onclick="showView('det')">Detections</button>
+          <button class="toggle-btn" id="btn-heat" onclick="showView('heat')">🔥 Heatmap</button>
+        </div>
+      </div>
+      <div class="preview-wrap" id="result-wrap">
+        <div class="placeholder"><span style="font-size:2rem;display:block;margin-bottom:8px">📷</span>Result will appear here</div>
+      </div>
+    </div>
+
+    <!-- Detection list -->
+    <div class="card full">
+      <div class="card-label">Detection Breakdown</div>
+      <div id="det-list">
+        <div class="empty"><span>🔎</span>Upload an image and run detection to see results</div>
+      </div>
+    </div>
+
+  </div>
+  <footer>Marine Waste Hotspot Detection • YOLOv8 • Flask</footer>
+</div>
+
+<script>
+let selectedFile = null;
+let detImg = '';
+let heatImg = '';
+
+const fileInput = document.getElementById('file-input');
+const dropZone = document.getElementById('drop-zone');
+const runBtn   = document.getElementById('run-btn');
+
+// File input change
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) selectFile(e.target.files[0]);
+});
+
+// Drag and drop
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.style.borderColor = 'var(--teal)'; });
+dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = ''; });
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.style.borderColor = '';
+  if (e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]);
+});
+
+function selectFile(file) {
+  selectedFile = file;
+  runBtn.disabled = false;
+  const reader = new FileReader();
+  reader.onload = e => {
+    dropZone.classList.add('has-image');
+    dropZone.innerHTML = `<img src="${e.target.result}" alt="preview">`;
+    // Re-add click to change image
+    dropZone.onclick = () => fileInput.click();
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearAll() {
+  selectedFile = null;
+  detImg = ''; heatImg = '';
+  fileInput.value = '';
+  runBtn.disabled = true;
+
+  dropZone.classList.remove('has-image');
+  dropZone.onclick = () => fileInput.click();
+  dropZone.innerHTML = `
+    <span class="upload-icon">🖼️</span>
+    <h3>Click or Drop image here</h3>
+    <p>JPG, PNG, WEBP supported</p>`;
+
+  document.getElementById('result-wrap').innerHTML =
+    '<div class="placeholder"><span style="font-size:2rem;display:block;margin-bottom:8px">📷</span>Result will appear here</div>';
+  document.getElementById('det-list').innerHTML =
+    '<div class="empty"><span>🔎</span>Upload an image and run detection to see results</div>';
+  document.getElementById('s-count').textContent = '—';
+  document.getElementById('s-top').textContent = '—';
+  document.getElementById('s-avg').textContent = '—';
+
+  document.getElementById('btn-det').classList.add('active');
+  document.getElementById('btn-heat').classList.remove('active');
+}
+
+function showView(type) {
+  const wrap = document.getElementById('result-wrap');
+  document.getElementById('btn-det').classList.toggle('active', type === 'det');
+  document.getElementById('btn-heat').classList.toggle('active', type === 'heat');
+  const src = type === 'heat' ? heatImg : detImg;
+  if (src) wrap.innerHTML = `<img src="${src}?t=${Date.now()}" alt="${type}">`;
+}
+
+async function runPredict() {
+  if (!selectedFile) return;
+  const loader = document.getElementById('loader');
+  loader.classList.add('show');
+  runBtn.disabled = true;
+
+  const form = new FormData();
+  form.append('image', selectedFile);
+
+  try {
+    const res = await fetch('/predict', { method: 'POST', body: form });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    renderResults(data);
+  } catch(e) {
+    alert('Something went wrong. Make sure Flask is running.');
+  } finally {
+    loader.classList.remove('show');
+    runBtn.disabled = false;
+  }
+}
+
+function renderResults(data) {
+  detImg = data.result_image;
+  heatImg = data.heatmap_image || '';
+
+  // Show detection view by default
+  showView('det');
+
+  // Stats
+  document.getElementById('s-count').textContent = data.count;
+  if (data.count > 0) {
+    const confs = data.detections.map(d => d.confidence);
+    document.getElementById('s-top').textContent = Math.max(...confs).toFixed(1);
+    document.getElementById('s-avg').textContent = (confs.reduce((a,b)=>a+b,0)/confs.length).toFixed(1);
+  } else {
+    document.getElementById('s-top').textContent = '—';
+    document.getElementById('s-avg').textContent = '—';
+  }
+
+  // Detection list
+  const list = document.getElementById('det-list');
+  if (data.count === 0) {
+    list.innerHTML = '<div class="empty"><span>✅</span>No trash detected in this image</div>';
+    return;
+  }
+  list.innerHTML = data.detections.map((d, i) => {
+    const cls = d.confidence >= 70 ? 'high' : d.confidence >= 45 ? 'med' : 'low';
+    return `
+      <div class="det-item" style="animation-delay:${i*0.06}s">
+        <span class="det-rank">#${i+1}</span>
+        <span class="det-label">${d.label}</span>
+        <div class="det-bar-bg"><div class="det-bar ${cls}-bar" style="width:${d.confidence}%"></div></div>
+        <span class="det-conf ${cls}">${d.confidence}%</span>
+      </div>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
