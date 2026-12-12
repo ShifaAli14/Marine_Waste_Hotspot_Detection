@@ -205,3 +205,15 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+# --- Project-specific (MWHD) ---
+venv/
+.venv/
+__pycache__/
+data/
+*.bin
+uploads/
+static/results/
+# keep only trained weights from runs/
+runs/**
+!runs/**/
+!runs/**/weights/best.pt
